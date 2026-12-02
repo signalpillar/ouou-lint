@@ -1,0 +1,16 @@
+[project]
+name = "ouou-lint"
+version = "0.1.0"
+description = "Lint a unified diff against yes/no guideline rules, judged by an LLM"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.7,<3"]
+
+[project.scripts]
+ouou-lint = "ouou_lint.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"

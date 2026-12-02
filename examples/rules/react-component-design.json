@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "key": "multiple_boolean_state_flags",
+      "paths": ["src/**/*.tsx", "src/**/*.ts"],
+      "question": "Does this diff add three or more parallel boolean useState hooks for mutually exclusive state (such as isLoading, isError, isSuccess) instead of using a discriminated union or reducer?",
+      "criteria": {
+        "true": "An added component declares three or more boolean state variables representing mutually exclusive phases of an operation (e.g. const [loading, ...], [error, ...], [success, ...]).",
+        "false": "State uses a discriminated union (status: 'idle' | 'loading' | 'success' | 'error'), a reducer, or the booleans represent independent toggles."
+      },
+      "threshold": 0.8,
+      "why": "Parallel boolean flags admit impossible combinations (such as loading and error both true); discriminated unions ensure mutually exclusive states.",
+      "fix": "Consolidate related flags into a discriminated union status ('idle' | 'loading' | 'success' | 'error') or a useReducer state machine.",
+      "source": {
+        "name": "react-component-design",
+        "url": "https://raw.githubusercontent.com/jaballer/react-claude-skills/a846192857412ba6a23b00f11343e6d48a317c55/react-component-design/SKILL.md",
+        "section": "State shape patterns - Discriminated union for state machines"
+      }
+    },
+    {
+      "key": "prop_config_bloat_over_composition",
+      "paths": ["src/**/*.tsx", "src/**/*.ts"],
+      "question": "Does this diff add a component that accepts numerous specialized text, badge, and styling configuration props instead of accepting composed children or structured slots?",
+      "criteria": {
+        "true": "A component API requires numerous granular configuration props (such as badgeText, badgeColor, titleSize, ctaVariant, featureIcon) instead of composed children or subcomponents.",
+        "false": "The component accepts children, slot props (e.g. actions, media), or standard HTML attributes."
+      },
+      "threshold": 0.8,
+      "why": "Config-heavy props couple components to rigid layouts and require new props for every variation, while composition scales naturally.",
+      "fix": "Refactor the component to use composition with children or compound subcomponents (e.g. Card.Title, Card.Badge).",
+      "source": {
+        "name": "react-component-design",
+        "url": "https://raw.githubusercontent.com/jaballer/react-claude-skills/a846192857412ba6a23b00f11343e6d48a317c55/react-component-design/SKILL.md",
+        "section": "Composition over configuration"
+      }
+    }
+  ]
+}

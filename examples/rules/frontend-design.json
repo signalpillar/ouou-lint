@@ -1,0 +1,55 @@
+{
+  "rules": [
+    {
+      "key": "cliche_accent_in_headline",
+      "paths": ["src/**/*.tsx", "apps/**/*.astro", "apps/**/*.tsx"],
+      "question": "Does this diff accent a single isolated word or phrase inside a headline or heading element with an italic, bold, or contrasting colored text span as a decorative visual treatment?",
+      "criteria": {
+        "true": "An added heading (h1-h6) or title wraps a single word or short phrase in a span with a contrasting color, italic, or bold styling solely for visual decoration.",
+        "false": "The heading uses uniform text styling across all words; or the heading emphasizes an entire clause or technical identifier; or no heading is added."
+      },
+      "threshold": 0.8,
+      "why": "Accenting a single isolated word in a headline is a common AI-generated design cliché that fragments reading rhythm and creates visual noise.",
+      "fix": "Style the heading with uniform typography and let the words carry the emphasis, or restyle the heading level consistently.",
+      "source": {
+        "name": "frontend-design",
+        "url": "https://raw.githubusercontent.com/anthropics/skills/ca45fc496a3436251f191354091d557da31c15b5/skills/frontend-design/SKILL.md",
+        "section": "Design principles"
+      }
+    },
+    {
+      "key": "unjustified_sequential_numbering",
+      "paths": ["src/**/*.tsx", "apps/**/*.astro", "apps/**/*.tsx"],
+      "question": "Does this diff add decorative numbered markers (such as 01, 02, 03 or Step 1, Step 2) to a group of cards, features, or list items that do not represent an ordered chronological sequence or stepped workflow?",
+      "criteria": {
+        "true": "Added cards, tiles, or list items display sequential numeric prefixes or counters when the content is simply a collection of independent features or choices.",
+        "false": "The items represent a genuine chronological sequence, timeline, or multi-step wizard; or items use non-numbered bullet points, icons, or clean cards."
+      },
+      "threshold": 0.8,
+      "why": "Numbering unordered items misleads users into expecting a sequential workflow and reads as an artificial design template.",
+      "fix": "Remove the numeric markers or replace them with descriptive titles, icons, or standard cards.",
+      "source": {
+        "name": "frontend-design",
+        "url": "https://raw.githubusercontent.com/anthropics/skills/ca45fc496a3436251f191354091d557da31c15b5/skills/frontend-design/SKILL.md",
+        "section": "Design principles"
+      }
+    },
+    {
+      "key": "vague_cta_action_verb",
+      "paths": ["src/**/*.tsx", "apps/**/*.astro", "apps/**/*.tsx"],
+      "question": "Does this diff add a user action button or call-to-action link that uses a generic or vague label (such as 'Submit', 'Continue', 'Click here', or 'Go') instead of an explicit verb describing what actually happens?",
+      "criteria": {
+        "true": "An added button or CTA link has a generic label like 'Submit', 'Continue', 'Click here', 'Next step', or 'Proceed' without naming the specific outcome.",
+        "false": "The button or link uses a specific, descriptive action verb (such as 'Save draft', 'Create project', 'Sign in', 'Export backup', 'Start trial')."
+      },
+      "threshold": 0.8,
+      "why": "Generic action verbs force users to guess the outcome of clicking, while specific action verbs make navigation predictable and trustworthy.",
+      "fix": "Replace the vague label with an explicit action verb describing the concrete result (e.g. 'Save changes', 'Create project').",
+      "source": {
+        "name": "frontend-design",
+        "url": "https://raw.githubusercontent.com/anthropics/skills/ca45fc496a3436251f191354091d557da31c15b5/skills/frontend-design/SKILL.md",
+        "section": "More on writing in design"
+      }
+    }
+  ]
+}

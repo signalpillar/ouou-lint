@@ -1,0 +1,55 @@
+{
+  "rules": [
+    {
+      "key": "effect_resets_state_on_prop_change",
+      "paths": ["src/**/*.tsx", "src/**/*.ts"],
+      "question": "Does this diff add a useEffect hook whose sole purpose is to call a state setter (such as setState or set...) to reset or synchronize local state when a prop or dependency changes, instead of calculating derived state during render or using a key?",
+      "criteria": {
+        "true": "An added useEffect hook calls a setState function solely in response to a prop, id, or dependency changing (e.g. useEffect(() => { setVal(false); }, [prop])).",
+        "false": "An added useEffect synchronizes with an external system (DOM event listener, timer, subscription, network request, local storage), or no effect is added."
+      },
+      "threshold": 0.8,
+      "why": "Updating state inside useEffect in response to prop changes causes redundant render passes, state drift, and layout flashes; use a key or calculate derived state during render.",
+      "fix": "Calculate the value directly during render, or pass a key prop to the child component to reset its state automatically on change.",
+      "source": {
+        "name": "vercel-react-best-practices",
+        "url": "https://raw.githubusercontent.com/vercel-labs/agent-skills/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/skills/react-best-practices/SKILL.md",
+        "section": "Re-render Optimization - Calculate Derived State During Rendering"
+      }
+    },
+    {
+      "key": "nested_component_definition",
+      "paths": ["src/**/*.tsx"],
+      "question": "Does this diff define a React component function inside the body of another component or hook, rather than at the file module scope?",
+      "criteria": {
+        "true": "An added component function (named or arrow function returning JSX) is declared nested inside the body of another component function or custom hook.",
+        "false": "Components are declared at module scope, or the nested function is a standard helper/callback that does not render JSX as a component with props."
+      },
+      "threshold": 0.8,
+      "why": "Defining components inside other components recreates the component definition on every render, destroying internal DOM state and forcing full remounts.",
+      "fix": "Move the nested component definition outside to module scope and pass needed values via props.",
+      "source": {
+        "name": "vercel-react-best-practices",
+        "url": "https://raw.githubusercontent.com/vercel-labs/agent-skills/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/skills/react-best-practices/SKILL.md",
+        "section": "Re-render Optimization - Don't Define Components Inside Components"
+      }
+    },
+    {
+      "key": "sequential_await_waterfall",
+      "paths": ["src/**/*.tsx", "src/**/*.ts"],
+      "question": "Does this diff execute independent async operations with sequential await calls instead of parallelizing them with Promise.all()?",
+      "criteria": {
+        "true": "Added code sequentially awaits multiple independent promises that do not depend on each other's return values, creating a serial network waterfall.",
+        "false": "The subsequent await strictly requires the resolved value of the prior await; or independent calls are grouped in Promise.all() or Promise.allSettled()."
+      },
+      "threshold": 0.8,
+      "why": "Sequential awaits on independent async operations create network waterfalls, multiplying total latency by the number of sequential round trips.",
+      "fix": "Execute independent asynchronous calls concurrently using Promise.all() or Promise.allSettled().",
+      "source": {
+        "name": "vercel-react-best-practices",
+        "url": "https://raw.githubusercontent.com/vercel-labs/agent-skills/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/skills/react-best-practices/SKILL.md",
+        "section": "Eliminating Waterfalls - Promise.all() for Independent Operations"
+      }
+    }
+  ]
+}

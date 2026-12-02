@@ -1,0 +1,28 @@
+{
+  "examples": [
+    {
+      "name": "synthetic: session counter without tabular-nums",
+      "path": "src/components/Timer.tsx",
+      "text": "export function Timer({ seconds }: { seconds: number }) {\n  return <span className=\"text-sm\">{seconds}s left</span>;\n}",
+      "violates": ["missing_tabular_nums_on_counter"]
+    },
+    {
+      "name": "synthetic: session counter with tabular-nums",
+      "path": "src/components/Timer.tsx",
+      "text": "export function Timer({ seconds }: { seconds: number }) {\n  return <span className=\"text-sm tabular-nums\">{seconds}s left</span>;\n}",
+      "violates": []
+    },
+    {
+      "name": "synthetic: body paragraph with text-balance",
+      "path": "src/components/About.tsx",
+      "text": "export function About() {\n  return <p className=\"text-balance\">A long body paragraph that explains the product over several lines of running text, the way an about page does.</p>;\n}",
+      "violates": ["paragraph_text_balance"]
+    },
+    {
+      "name": "synthetic: heading with text-balance",
+      "path": "src/components/About.tsx",
+      "text": "export function About() {\n  return <h1 className=\"text-balance\">About this product</h1>;\n}",
+      "violates": []
+    }
+  ]
+}

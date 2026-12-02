@@ -1,0 +1,55 @@
+{
+  "rules": [
+    {
+      "key": "interactive_element_missing_focus_ring",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx"],
+      "question": "Does this diff add an interactive element, button, or link with outline-none that fails to provide a focus-visible ring or visible focus indicator?",
+      "criteria": {
+        "true": "An added button, link, or interactive control removes the focus outline with outline-none without adding a focus-visible:ring-* or equivalent focus ring.",
+        "false": "Added interactive controls provide focus-visible:ring-*, focus:ring-*, or retain default browser focus styles; or no interactive control is added."
+      },
+      "threshold": 0.8,
+      "why": "Suppressing focus outlines without a visible replacement prevents keyboard users from seeing where focus is on the page.",
+      "fix": "Add focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring or an equivalent visible focus ring.",
+      "source": {
+        "name": "web-design-guidelines",
+        "url": "https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/434b7f91364665f2f733b310ec54809bf8f37937/command.md",
+        "section": "Focus States"
+      }
+    },
+    {
+      "key": "div_or_span_click_navigation",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx"],
+      "question": "Does this diff add an onClick handler to a non-interactive element (such as a div or span) for navigation or button actions without using a semantic button or link element?",
+      "criteria": {
+        "true": "An added div or span has an onClick handler performing navigation or action, without using semantic <button>, <a>, or <Link> elements.",
+        "false": "Added interactive elements use semantic <button>, <a>, or <Link>, or the element has role='button', tabIndex={0}, and onKeyDown handlers."
+      },
+      "threshold": 0.8,
+      "why": "Non-interactive elements with click handlers are invisible to screen readers and inaccessible to keyboard navigation.",
+      "fix": "Replace the element with a <button> for actions or <Link>/<a> for navigation.",
+      "source": {
+        "name": "web-design-guidelines",
+        "url": "https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/434b7f91364665f2f733b310ec54809bf8f37937/command.md",
+        "section": "Accessibility"
+      }
+    },
+    {
+      "key": "hardcoded_color_over_theme_token",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx"],
+      "question": "Does this diff add hardcoded hex color values in Tailwind arbitrary classes or inline styles instead of using semantic theme tokens?",
+      "criteria": {
+        "true": "Added styles use raw hex color classes (such as bg-[#...] or text-[#...]) or inline hex styles for UI surfaces, borders, or text.",
+        "false": "Added styles use semantic theme tokens (e.g. bg-card, text-primary, border-border); or the hex is a canvas/chart color literal in a config file."
+      },
+      "threshold": 0.8,
+      "why": "Hardcoded hex colors break theme switching and dark mode contrast; semantic tokens ensure consistent styling across all themes.",
+      "fix": "Replace raw hex color classes with semantic theme tokens (e.g. bg-muted, text-foreground).",
+      "source": {
+        "name": "web-design-guidelines",
+        "url": "https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/434b7f91364665f2f733b310ec54809bf8f37937/command.md",
+        "section": "Dark Mode & Theming"
+      }
+    }
+  ]
+}

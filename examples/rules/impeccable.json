@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "key": "flat_heavy_border_over_elevation",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx", "apps/**/*.astro"],
+      "question": "Does this diff add a stark, opaque solid border (such as border-black, border-gray-900, or heavy solid outline) to a surface card solely for depth instead of using subtle border alpha or layered shadow elevation?",
+      "criteria": {
+        "true": "An added card, modal, or floating panel uses an opaque, heavy high-contrast border for depth without semantic border tokens or soft elevation.",
+        "false": "Surfaces use semantic border tokens (border-border, border-border/50), subtle box shadows, or transparent borders; or the border is a divider or focus ring."
+      },
+      "threshold": 0.8,
+      "why": "Harsh solid borders flatten visual hierarchy and clash across themes, whereas subtle alpha borders and layered elevation preserve spatial depth.",
+      "fix": "Use semantic border tokens (border-border/50) combined with subtle elevation (shadow-xs or shadow-sm) rather than stark solid borders.",
+      "source": {
+        "name": "impeccable",
+        "url": "https://raw.githubusercontent.com/pbakaus/impeccable/main/plugin/skills/impeccable/SKILL.md",
+        "section": "Surface depth and elevation"
+      }
+    },
+    {
+      "key": "harsh_instant_hover_transition",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx"],
+      "question": "Does this diff add interactive hover or active background/color state changes on a button, card, or link without specifying transition-colors or a transition duration?",
+      "criteria": {
+        "true": "An added button, link, or clickable card specifies hover:bg-* or hover:text-* without transition-colors, transition-fast, or transition duration.",
+        "false": "Interactive elements include transition-colors, transition-fast, or transition; or the element has no interactive hover state changes."
+      },
+      "threshold": 0.8,
+      "why": "Instant state snaps feel jarring and unpolished, while subtle 150-200ms transitions provide smooth tactile feedback.",
+      "fix": "Add transition-colors duration-150 or transition-fast to the interactive element.",
+      "source": {
+        "name": "impeccable",
+        "url": "https://raw.githubusercontent.com/pbakaus/impeccable/main/plugin/skills/impeccable/SKILL.md",
+        "section": "Micro-interactions and transitions"
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "key": "missing_tabular_nums_on_counter",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx"],
+      "question": "Does this diff add a dynamic counter, timer, progress score, or changing number element without the tabular-nums class?",
+      "criteria": {
+        "true": "An added UI element displays a changing number, countdown timer, ratio (e.g. X / Y), or session counter without tabular-nums.",
+        "false": "The counter element includes tabular-nums or font-variant-numeric: tabular-nums; or the text is a static number or narrative prose."
+      },
+      "threshold": 0.8,
+      "why": "Proportional numbers shift horizontally when digits change, causing distracting visual jitter in counters and timers.",
+      "fix": "Add the tabular-nums class to the element rendering the counter or changing number.",
+      "source": {
+        "name": "better-typography",
+        "url": "https://raw.githubusercontent.com/jakubkrehel/skills/592aedc44d7d5b3e29740984252902f3e5402a1c/skills/better-typography/SKILL.md",
+        "section": "Tabular numbers on changing values"
+      }
+    },
+    {
+      "key": "paragraph_text_balance",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx", "apps/**/*.astro"],
+      "question": "Does this diff apply text-balance or text-wrap: balance to a long body paragraph or multi-paragraph content container instead of text-pretty?",
+      "criteria": {
+        "true": "An added long body paragraph (<p>) or article content container uses text-balance rather than text-pretty.",
+        "false": "text-balance is applied only to short titles, headings (h1-h6), or card questions; or paragraphs use text-pretty."
+      },
+      "threshold": 0.8,
+      "why": "text-balance is intended only for headings and short titles; browsers ignore it past six lines and it adds layout cost to body text.",
+      "fix": "Use text-pretty on paragraphs and reserve text-balance for headings and short titles.",
+      "source": {
+        "name": "better-typography",
+        "url": "https://raw.githubusercontent.com/jakubkrehel/skills/592aedc44d7d5b3e29740984252902f3e5402a1c/skills/better-typography/SKILL.md",
+        "section": "Wrap deliberately"
+      }
+    }
+  ]
+}

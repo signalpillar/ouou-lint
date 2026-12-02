@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "key": "destructive_action_missing_confirmation",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx"],
+      "question": "Does this diff add an irreversible destructive user action (such as deleting an account, purging a project, or bulk deleting records) that triggers immediately on button click without a confirmation dialog or undo window?",
+      "criteria": {
+        "true": "An added button or menu item triggers an irreversible delete, wipe, or purge operation immediately in onClick without opening a confirmation dialog or providing an undo window.",
+        "false": "The button opens a confirmation dialog, asks for confirmation, or provides an undo mechanism; or the action is non-destructive."
+      },
+      "threshold": 0.8,
+      "why": "Immediate execution of destructive actions risks irreversible data loss from accidental clicks; confirmation steps prevent catastrophic errors.",
+      "fix": "Open a confirmation dialog or provide an undo action before executing irreversible deletions.",
+      "source": {
+        "name": "frontend-design-audit",
+        "url": "https://raw.githubusercontent.com/matracey/frontend-design-audit/c615eecae3387d4b5aaf76fcd611a6c8439310da/skills/frontend-design-audit/SKILL.md",
+        "section": "Evaluation Process - Step 2: Evaluate (Hidden and dynamic UI)"
+      }
+    },
+    {
+      "key": "modal_missing_escape_or_focus_trap",
+      "paths": ["src/**/*.tsx", "src/**/*.jsx"],
+      "question": "Does this diff implement a modal dialog, drawer, or overlay that lacks an Escape key listener to close or lacks role='dialog' and aria-modal='true'?",
+      "criteria": {
+        "true": "An added custom modal dialog, full-screen takeover, or drawer does not handle the Escape key to close, or omits role='dialog' / aria-modal='true'.",
+        "false": "The modal handles Escape key dismissal and specifies role='dialog' and aria-modal='true'; or uses an accessible primitive dialog library."
+      },
+      "threshold": 0.8,
+      "why": "Modals without Escape key dismissal and proper ARIA dialog attributes trap keyboard and screen reader users.",
+      "fix": "Add role='dialog', aria-modal='true', and an onKeyDown handler listening for event.key === 'Escape' to dismiss the modal.",
+      "source": {
+        "name": "frontend-design-audit",
+        "url": "https://raw.githubusercontent.com/matracey/frontend-design-audit/c615eecae3387d4b5aaf76fcd611a6c8439310da/skills/frontend-design-audit/SKILL.md",
+        "section": "Evaluation Process - Step 2: Evaluate (Hidden and dynamic UI)"
+      }
+    }
+  ]
+}

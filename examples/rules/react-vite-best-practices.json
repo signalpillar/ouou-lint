@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "key": "eager_view_import_in_router",
+      "paths": ["src/routing/*", "src/views/*", "src/app.tsx", "src/App.tsx"],
+      "question": "Does this diff add an eager, static top-level import of an entire view, page, or heavy modal component instead of using React.lazy() or a dynamic import?",
+      "criteria": {
+        "true": "An added line statically imports a view, screen, page, or heavy modal dialog component into a routing table, main layout, or parent view.",
+        "false": "Added view imports use React.lazy() or dynamic import(); or the import is for a lightweight utility, icon, hook, layout shell, or regular UI component."
+      },
+      "threshold": 0.8,
+      "why": "Eagerly importing full views or pages inflates the initial bundle and forces users to download code for screens they may never visit.",
+      "fix": "Wrap the view or heavy component in React.lazy() with a dynamic import() call.",
+      "source": {
+        "name": "react-vite-best-practices",
+        "url": "https://raw.githubusercontent.com/AsyrafHussin/agent-skills/1aa0ff717c10309226c9e678f00873976450fd76/skills/react-vite-best-practices/SKILL.md",
+        "section": "Code Splitting - Route-Based Splitting with React.lazy()"
+      }
+    },
+    {
+      "key": "eager_heavy_library_import",
+      "paths": ["src/**/*.tsx", "src/**/*.ts"],
+      "question": "Does this diff add an eager top-level static import of a heavy library (such as a PDF renderer, code editor, rich text editor, or chart engine) inside a component where that library is only needed on user interaction or inside a conditional branch?",
+      "criteria": {
+        "true": "A component statically imports a heavy library at the file top-level, but the library is only consumed inside an event handler, conditional modal, or optional drawer.",
+        "false": "The heavy library is loaded dynamically via import() when triggered; or the imported library is a lightweight utility (e.g. date formatting or classnames); or the feature renders the library unconditionally on mount."
+      },
+      "threshold": 0.8,
+      "why": "Eagerly loading heavy libraries blocks the main thread during initial page load and wastes bandwidth for users who never trigger the feature.",
+      "fix": "Load the heavy library on-demand using a dynamic import() inside the event handler or lazy-load the containing component.",
+      "source": {
+        "name": "react-vite-best-practices",
+        "url": "https://raw.githubusercontent.com/AsyrafHussin/agent-skills/1aa0ff717c10309226c9e678f00873976450fd76/skills/react-vite-best-practices/SKILL.md",
+        "section": "Code Splitting - Dynamic Imports for Heavy Components"
+      }
+    }
+  ]
+}
