@@ -13,8 +13,13 @@ You need your own Jev API key.
 
 ## Install
 
+`ouou-lint` is not on PyPI.
+Install it from the latest `main` of this repo.
+To update to the latest `main`, run `uv tool upgrade ouou-lint` or `pipx upgrade ouou-lint`.
+
 ```bash
-uv tool install ouou-lint     # or: pipx install ouou-lint
+uv tool install git+https://github.com/signalpillar/ouou-lint@main
+# or: pipx install git+https://github.com/signalpillar/ouou-lint@main
 export JEV_API_KEY=...        # required for lint and score
 ```
 
