@@ -204,7 +204,10 @@ The switch to this package is planned.
 
 ## Development
 
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and git.
+
 ```bash
+git clone https://github.com/signalpillar/ouou-lint && cd ouou-lint
 uv venv && uv pip install -e .
 cd tests && ../.venv/bin/python -m unittest
 ```
@@ -212,9 +215,11 @@ cd tests && ../.venv/bin/python -m unittest
 If you change a model, regenerate the schemas, because a test compares them:
 
 ```bash
-ouou-lint schema rules > schema/rules.schema.json
-ouou-lint schema labels > schema/labels.schema.json
+.venv/bin/ouou-lint schema rules > schema/rules.schema.json
+.venv/bin/ouou-lint schema labels > schema/labels.schema.json
 ```
+
+Use `.venv/bin/ouou-lint`, not an installed `ouou-lint`, so the schema comes from your edited code.
 
 ## License
 
