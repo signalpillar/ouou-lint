@@ -190,7 +190,8 @@ ouou's rule sets come from two kinds of sources:
 - Public agent skills, converted into rules. The files in `examples/rules/` come from these.
 - ouou's own design and writing guides. Those rule files stay in the ouou repo.
 
-Each rule set gets a labels file, and `score` sets its thresholds from real files that a person labelled.
+The article rules have a labels file of real articles that a person labelled, and `score` checks their thresholds.
+The other rule sets still use the provisional threshold of 0.8.
 
 Today ouou runs its in-repo copy of this code through its own CLI, `bin/ouou qa lint`.
 The switch to this package is planned.
