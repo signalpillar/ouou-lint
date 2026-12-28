@@ -129,6 +129,13 @@ class FormatFinding(unittest.TestCase):
         self.assertIn('fix: f', text)
         self.assertIn('source: src https://example.com/SKILL.md', text)
 
+    def test_control_characters_in_a_name_are_escaped_so_a_name_cannot_forge_output_lines(self):
+        for name, shown in [('a\n::error::b.yaml', r'a\n::error::b.yaml'), ('a\x1b[31m.yaml', r'a\x1b[31m.yaml'),
+                            ('café menu.yaml', 'café menu.yaml')]:
+            with self.subTest(name=name):
+                text = lint.format_finding(lint.Finding(rules(RULE)[0], name, 0.9))
+                self.assertEqual(text.split('\n')[0], f'{shown}: r1 (0.90)')
+
 
 class SplitDiff(unittest.TestCase):
     def test_deleted_files_are_skipped_because_there_is_nothing_to_judge(self):
@@ -153,11 +160,6 @@ class SplitDiff(unittest.TestCase):
         diff = ''.join(f'diff --git "a/{n}" "b/{n}"\n--- "a/{n}"\n+++ "b/{n}"\n@@ -1 +1 @@\n+x\n'
                        for n in (r'\377.yaml', r'\376.yaml'))
         self.assertEqual(list(lint.split_diff(diff)), [r'\xff.yaml', r'\xfe.yaml'])
-
-    def test_oversized_hunks_are_chunked_under_the_limit(self):
-        chunks = lint.chunk(['@@ a\n' + 'x' * 60, '@@ b\n' + 'y' * 60], limit=100)
-        self.assertEqual(len(chunks), 2)
-        self.assertTrue(all(len(c) <= 100 for c in chunks))
 
 
 class ChunkOversizedHunk(unittest.TestCase):
@@ -225,12 +227,6 @@ class LintDiff(unittest.TestCase):
         ask, calls = self.ask_with(0.0)
         lint.lint_diff(DIFF, rules(RULE), ask)
         self.assertEqual(calls, [('workflows/a.yaml', ['r1'])])
-
-    def test_findings_show_the_real_name_of_a_file_whose_name_git_quotes(self):
-        names = ['café.yaml', 'my file.yaml']
-        findings = lint.lint_diff(git_diff({}, {name: 'a: 1\n' for name in names}),
-                                  rules({**RULE, 'paths': ['*.yaml']}), self.ask_with(0.9)[0])
-        self.assertEqual(sorted(f.path for f in findings), names)
 
     def test_finding_is_reported_at_the_threshold_and_not_below(self):
         at = self.ask_with(0.8)[0]

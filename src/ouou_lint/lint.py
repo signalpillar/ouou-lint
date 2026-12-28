@@ -120,14 +120,19 @@ def lint_diff(diff, rules, ask):
             answers = ask(state, questions(applicable))['answers']
             for rule in applicable:
                 if rule.key not in answers:
-                    raise RuntimeError(f'Jev gave no answer for rule {rule.key!r} on {path}')
+                    raise RuntimeError(f'Jev gave no answer for rule {rule.key!r} on {printable(path)}')
                 best[rule.key] = max(best.get(rule.key, 0), answers[rule.key]['noul'])
         findings += [Finding(r, path, best[r.key]) for r in applicable if best[r.key] >= r.threshold]
     return findings
 
 
+def printable(path):
+    """The path with control characters escaped, so a file name cannot forge lines in a terminal or a CI log."""
+    return ''.join(c if c.isprintable() else c.encode('unicode_escape').decode() for c in path)
+
+
 def format_finding(f):
-    return (f'{f.path}: {f.rule.key} ({f.score:.2f})\n  why: {f.rule.why}\n  fix: {f.rule.fix}\n'
+    return (f'{printable(f.path)}: {f.rule.key} ({f.score:.2f})\n  why: {f.rule.why}\n  fix: {f.rule.fix}\n'
             f'  source: {f.rule.source.name} {f.rule.source.url}')
 
 
