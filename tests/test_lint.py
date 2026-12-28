@@ -5,6 +5,7 @@ and a half-answered request must fail rather than pass as clean.
 """
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -157,6 +158,50 @@ class SplitDiff(unittest.TestCase):
         chunks = lint.chunk(['@@ a\n' + 'x' * 60, '@@ b\n' + 'y' * 60], limit=100)
         self.assertEqual(len(chunks), 2)
         self.assertTrue(all(len(c) <= 100 for c in chunks))
+
+
+class ChunkOversizedHunk(unittest.TestCase):
+    HEADER = '@@ -1,9 +1,9 @@ steps:\n'
+
+    def assert_pieces(self, chunks, limit):
+        for c in chunks:
+            self.assertLessEqual(len(c), limit)
+            self.assertTrue(c.startswith(self.HEADER), c)
+
+    def test_every_line_of_a_large_real_hunk_reaches_a_chunk(self):
+        text = ''.join(f'key{i}: value\n' for i in range(3000))
+        hunk, = lint.split_diff(git_diff({}, {'big.yaml': text}))['big.yaml']
+        header, body = hunk.split('\n', 1)
+        chunks = lint.chunk([hunk])
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(len(c) <= lint.MAX_CHUNK_CHARS and c.startswith(header + '\n') for c in chunks))
+        self.assertEqual(''.join(c.split('\n', 1)[1] for c in chunks), body)
+
+    def test_a_hunk_is_split_at_line_ends_only(self):
+        # A form feed and U+2028 are line ends for str.splitlines, but not in a diff.
+        lines = [' context\n', '-old\x0cvalue\n', '+new\u2028value\n', '\n'] * 10
+        chunks = lint.chunk([self.HEADER + ''.join(lines)], limit=60)
+        self.assert_pieces(chunks, 60)
+        self.assertEqual([part for c in chunks for part in re.findall('.*\n', c[len(self.HEADER):])], lines)
+
+    def test_parts_of_a_line_that_is_too_long_keep_its_first_character(self):
+        for mark in '+- ':
+            body = ''.join(chr(ord('a') + i % 26) for i in range(200))
+            chunks = lint.chunk([f'{self.HEADER} before\n{mark}{body}\n+after\n'], limit=60)
+            self.assert_pieces(chunks, 60)
+            lines = [line for c in chunks for line in c[len(self.HEADER):].splitlines()]
+            self.assertEqual((lines[0], lines[-1]), (' before', '+after'))
+            self.assertTrue(all(line.startswith(mark) for line in lines[1:-1]))
+            self.assertEqual(''.join(line[1:] for line in lines[1:-1]), body)
+
+    def test_small_hunks_stay_grouped_and_a_hunk_at_the_limit_stays_whole(self):
+        a, b = self.HEADER + '+a\n', self.HEADER + '+b\n'
+        self.assertEqual(lint.chunk([a, b], limit=len(a + b)), [a + b])
+        self.assertEqual(lint.chunk([a, b], limit=len(a)), [a, b])
+
+    def test_a_header_that_leaves_no_room_fails_instead_of_dropping_the_hunk(self):
+        with self.assertRaises(RuntimeError):
+            lint.chunk([self.HEADER + '+a long line\n'], limit=len(self.HEADER) + 2)
 
 
 class Coverage(unittest.TestCase):

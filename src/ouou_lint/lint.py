@@ -51,11 +51,41 @@ def split_diff(text):
     return files
 
 
+def split_line(line, limit):
+    """Parts of a diff line of at most `limit` chars; each part starts with the line's +, - or space."""
+    if len(line) <= limit:
+        return [line]
+    mark, body = line[0], line[1:].removesuffix('\n')
+    size = limit - 2  # room for the mark and the line end
+    return [f'{mark}{body[i:i + size]}\n' for i in range(0, len(body), size)]
+
+
+def split_hunk(hunk, limit):
+    """Pieces of a hunk of at most `limit` chars, split at line ends; each piece starts with the hunk's @@ line."""
+    if len(hunk) <= limit:
+        return [hunk]
+    header, *lines = re.findall(r'[^\n]*\n|[^\n]+', hunk)  # str.splitlines also splits at \f, U+2028 and others
+    room = limit - len(header)
+    if room < 3:  # a mark, one character and the line end
+        raise RuntimeError(f'the limit of {limit} chars leaves no room after the hunk header {header[:80]!r}')
+    pieces, current = [], header
+    for line in lines:
+        for part in split_line(line, room):
+            if len(current) + len(part) > limit:
+                pieces.append(current)
+                current = header
+            current += part
+    return pieces + [current]
+
+
 def chunk(hunks, limit=MAX_CHUNK_CHARS):
-    """Group hunks into chunks of at most `limit` chars; a single oversized hunk is cut."""
+    """Group hunks into chunks of at most `limit` chars.
+
+    A hunk longer than `limit` is split at line ends into pieces that each repeat its @@ line, so all of it is judged.
+    A line too long for one piece is split into parts that each repeat its first character (+, - or space).
+    """
     chunks, current = [], ''
-    for hunk in hunks:
-        hunk = hunk[:limit]
+    for hunk in (piece for hunk in hunks for piece in split_hunk(hunk, limit)):
         if current and len(current) + len(hunk) > limit:
             chunks.append(current)
             current = ''
