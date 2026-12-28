@@ -4,6 +4,9 @@ A diff must never be judged by rules that do not apply to its files,
 and a half-answered request must fail rather than pass as clean.
 """
 import json
+import os
+import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +43,25 @@ def write_rules(*entries, name='rules.json'):
 
 def rules(*entries):
     return guidelines.load_rules([write_rules(*entries)])
+
+
+def git_diff(before, after):
+    """Real `git diff` output between two {name: text} trees, without the user's git config."""
+    env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
+    with tempfile.TemporaryDirectory() as repo:
+        def git(*args):
+            return subprocess.run(['git', *args], cwd=repo, env=env, check=True, capture_output=True).stdout.decode()
+        git('init', '-q')
+        for name, text in before.items():
+            (Path(repo) / name).write_text(text)
+        git('add', '-A')
+        tree = git('write-tree').strip()
+        for name in before:
+            (Path(repo) / name).unlink()
+        for name, text in after.items():
+            (Path(repo) / name).write_text(text)
+        git('add', '-A')
+        return git('diff', '--cached', tree)
 
 
 class LoadRules(unittest.TestCase):
@@ -107,15 +129,81 @@ class FormatFinding(unittest.TestCase):
         self.assertIn('fix: f', text)
         self.assertIn('source: src https://example.com/SKILL.md', text)
 
+    def test_control_characters_in_a_name_are_escaped_so_a_name_cannot_forge_output_lines(self):
+        for name, shown in [('a\n::error::b.yaml', r'a\n::error::b.yaml'), ('a\x1b[31m.yaml', r'a\x1b[31m.yaml'),
+                            ('café menu.yaml', 'café menu.yaml')]:
+            with self.subTest(name=name):
+                text = lint.format_finding(lint.Finding(rules(RULE)[0], name, 0.9))
+                self.assertEqual(text.split('\n')[0], f'{shown}: r1 (0.90)')
+
 
 class SplitDiff(unittest.TestCase):
     def test_deleted_files_are_skipped_because_there_is_nothing_to_judge(self):
         self.assertEqual(list(lint.split_diff(DIFF)), ['workflows/a.yaml', 'src/app.tsx'])
 
-    def test_oversized_hunks_are_chunked_under_the_limit(self):
-        chunks = lint.chunk(['@@ a\n' + 'x' * 60, '@@ b\n' + 'y' * 60], limit=100)
-        self.assertEqual(len(chunks), 2)
-        self.assertTrue(all(len(c) <= 100 for c in chunks))
+    def test_names_git_quotes_or_ends_with_a_tab_are_read_as_the_real_names(self):
+        names = ['my file.yaml', 'café.yaml', 'café menu.yaml', 'say "hi".yaml', 'back\\slash.yaml', 'tab\there.yaml']
+        diff = git_diff({}, {name: 'a: 1\n' for name in names})
+        # Guard: git still writes the three forms this test is about.
+        self.assertIn('+++ b/my file.yaml\t\n', diff)
+        self.assertIn('+++ "b/caf\\303\\251.yaml"\n', diff)
+        self.assertIn('+++ "b/caf\\303\\251 menu.yaml"\t\n', diff)
+        files = lint.split_diff(diff)
+        self.assertEqual(sorted(files), sorted(names))
+        self.assertTrue(all(hunks == ['@@ -0,0 +1 @@\n+a: 1\n'] for hunks in files.values()))
+
+    def test_deleted_files_with_special_names_stay_skipped(self):
+        diff = git_diff({'my file.yaml': 'a: 1\n', 'café.yaml': 'a: 1\n'}, {'kept.yaml': 'b: 2\n'})
+        self.assertEqual(list(lint.split_diff(diff)), ['kept.yaml'])
+
+    def test_a_name_that_is_not_utf8_stays_printable_and_distinct(self):
+        diff = ''.join(f'diff --git "a/{n}" "b/{n}"\n--- "a/{n}"\n+++ "b/{n}"\n@@ -1 +1 @@\n+x\n'
+                       for n in (r'\377.yaml', r'\376.yaml'))
+        self.assertEqual(list(lint.split_diff(diff)), [r'\xff.yaml', r'\xfe.yaml'])
+
+
+class ChunkOversizedHunk(unittest.TestCase):
+    HEADER = '@@ -1,9 +1,9 @@ steps:\n'
+
+    def assert_pieces(self, chunks, limit):
+        for c in chunks:
+            self.assertLessEqual(len(c), limit)
+            self.assertTrue(c.startswith(self.HEADER), c)
+
+    def test_every_line_of_a_large_real_hunk_reaches_a_chunk(self):
+        text = ''.join(f'key{i}: value\n' for i in range(3000))
+        hunk, = lint.split_diff(git_diff({}, {'big.yaml': text}))['big.yaml']
+        header, body = hunk.split('\n', 1)
+        chunks = lint.chunk([hunk])
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(len(c) <= lint.MAX_CHUNK_CHARS and c.startswith(header + '\n') for c in chunks))
+        self.assertEqual(''.join(c.split('\n', 1)[1] for c in chunks), body)
+
+    def test_a_hunk_is_split_at_line_ends_only(self):
+        # A form feed and U+2028 are line ends for str.splitlines, but not in a diff.
+        lines = [' context\n', '-old\x0cvalue\n', '+new\u2028value\n', '\n'] * 10
+        chunks = lint.chunk([self.HEADER + ''.join(lines)], limit=60)
+        self.assert_pieces(chunks, 60)
+        self.assertEqual([part for c in chunks for part in re.findall('.*\n', c[len(self.HEADER):])], lines)
+
+    def test_parts_of_a_line_that_is_too_long_keep_its_first_character(self):
+        for mark in '+- ':
+            body = ''.join(chr(ord('a') + i % 26) for i in range(200))
+            chunks = lint.chunk([f'{self.HEADER} before\n{mark}{body}\n+after\n'], limit=60)
+            self.assert_pieces(chunks, 60)
+            lines = [line for c in chunks for line in c[len(self.HEADER):].splitlines()]
+            self.assertEqual((lines[0], lines[-1]), (' before', '+after'))
+            self.assertTrue(all(line.startswith(mark) for line in lines[1:-1]))
+            self.assertEqual(''.join(line[1:] for line in lines[1:-1]), body)
+
+    def test_small_hunks_stay_grouped_and_a_hunk_at_the_limit_stays_whole(self):
+        a, b = self.HEADER + '+a\n', self.HEADER + '+b\n'
+        self.assertEqual(lint.chunk([a, b], limit=len(a + b)), [a + b])
+        self.assertEqual(lint.chunk([a, b], limit=len(a)), [a, b])
+
+    def test_a_header_that_leaves_no_room_fails_instead_of_dropping_the_hunk(self):
+        with self.assertRaises(RuntimeError):
+            lint.chunk([self.HEADER + '+a long line\n'], limit=len(self.HEADER) + 2)
 
 
 class Coverage(unittest.TestCase):

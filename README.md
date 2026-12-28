@@ -1,51 +1,23 @@
 # ouou-lint
 
-`ouou-lint` checks a unified diff against guideline rules.
-Each rule is one yes/no question about a changed file.
-An LLM judge answers each question with a confidence from 0 to 1.
-A rule fires when the confidence reaches the rule's threshold.
+`ouou-lint` checks a git diff against guidelines that need judgement, such as "does this diff add a counter without tabular numbers?".
+Each guideline is one yes/no question, and an LLM judge answers it for each changed file.
 
-Use it for guidelines that need judgement, such as "does this diff add a counter without tabular numbers?".
-If a check can be parsed or computed exactly, use a deterministic linter instead.
+> [!TIP]
+> If a check can be parsed or computed exactly, use a deterministic linter instead.
 
-The judge is [Jev](https://typesafe.ai) (Typesafe AI `systemone` API).
-You need your own Jev API key.
+## Quick start
 
-## Install
-
-`ouou-lint` is not on PyPI.
-Install it from the latest `main` of this repo.
-To update to the latest `main`, run `uv tool install --reinstall git+https://github.com/signalpillar/ouou-lint@main` or `pipx upgrade ouou-lint`.
-`uv tool upgrade` does not fetch a newer commit of a git branch.
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and your own API key for the judge, [Jev](https://typesafe.ai) (Typesafe AI `systemone` API).
 
 ```bash
 uv tool install git+https://github.com/signalpillar/ouou-lint@main
-# or: pipx install git+https://github.com/signalpillar/ouou-lint@main
-export JEV_API_KEY=...        # required for lint and score
+export JEV_API_KEY=...
+
+# Get an example rule file, then lint your changes in a React project
+curl -O https://raw.githubusercontent.com/signalpillar/ouou-lint/main/examples/rules/better-typography.json
+git diff main | ouou-lint lint --rules better-typography.json
 ```
-
-Optional settings:
-
-| Variable        | Default                                  | Purpose                                     |
-| --------------- | ---------------------------------------- | ------------------------------------------- |
-| `JEV_ENDPOINT`  | `https://api.typesafe.ai/v1/systemone`   | Jev endpoint, for example a proxy.          |
-| `JEV_MODEL`     | `jev-latest`                             | Jev model name.                             |
-| `SSL_CERT_FILE` | system CA store                          | CA bundle, if a proxy intercepts TLS.       |
-
-## Usage
-
-```bash
-ouou-lint validate rules/*.json
-git diff main | ouou-lint lint --rules rules/*.json
-git diff main | ouou-lint lint --rules rules/*.json --require-diff
-ouou-lint score --rules rules/typography.json --labels rules/labels/typography.json
-ouou-lint schema rules > rules.schema.json
-```
-
-`lint` reads the diff on stdin.
-It sends each changed file only the rules whose `paths` globs match that file.
-Deleted files are skipped.
-It always prints `N of M changed files matched a rule` to stderr, because a pass on 0 files proves nothing.
 
 Each finding shows the file, the rule key, the score, and the rule's `why`, `fix` and `source`:
 
@@ -55,6 +27,36 @@ src/components/About.tsx: paragraph_text_balance (0.96)
   fix: Use text-pretty on paragraphs and reserve text-balance for headings and short titles.
   source: better-typography https://raw.githubusercontent.com/jakubkrehel/skills/592aedc44d7d5b3e29740984252902f3e5402a1c/skills/better-typography/SKILL.md
 ```
+
+## How it works
+
+```mermaid
+flowchart LR
+    diff["git diff on stdin"] --> split["Split per file"]
+    split --> match{"Does a rule's paths glob match?"}
+    match -- no --> skip["File is not checked"]
+    match -- yes --> ask["Jev answers each question, 0 to 1"]
+    ask --> threshold{"Score at or above the threshold?"}
+    threshold -- yes --> finding["Finding, exit 1"]
+    threshold -- no --> clean["No finding"]
+```
+
+- Deleted files are skipped.
+- A large file is sent in several requests, and the highest score for each rule counts.
+- If Jev fails after 4 attempts, or gives no answer for a rule, `lint` stops with an error.
+  It never reports a half-answered file as clean.
+
+> [!IMPORTANT]
+> `lint` always prints `N of M changed files matched a rule` to stderr, because a pass on 0 files proves nothing.
+
+## Commands
+
+| Command                                                 | Purpose                                                        |
+| ------------------------------------------------------- | -------------------------------------------------------------- |
+| `ouou-lint validate FILE...`                            | Check rule files. No API key needed.                           |
+| `git diff main \| ouou-lint lint --rules FILE...`       | Lint a diff. Add `--require-diff` to fail on an empty diff.    |
+| `ouou-lint score --rules FILE... --labels FILE`         | Score rules on labelled examples and suggest thresholds.       |
+| `ouou-lint schema rules`                                | Print the JSON Schema of a file format, `rules` or `labels`.   |
 
 ### Exit codes
 
@@ -66,103 +68,36 @@ src/components/About.tsx: paragraph_text_balance (0.96)
 
 `lint` and `score` also exit 1 when `JEV_API_KEY` is not set, or when Jev fails.
 In CI, read stderr to tell a configuration error from findings.
-If Jev fails after 4 attempts, or gives no answer for a rule, `lint` stops with an error.
-It never reports a half-answered file as clean.
 
-## Rule file format
+### Environment variables
 
-A rule file is JSON with one `rules` array.
-`lint` and `score` merge all files you give them.
-A rule key that occurs twice, in one file or across files, is an error.
+`JEV_API_KEY` is required for `lint` and `score`.
+The other variables are optional:
 
-```json
-{
-  "rules": [
-    {
-      "key": "missing_tabular_nums_on_counter",
-      "paths": ["src/**/*.tsx"],
-      "question": "Does this diff add a changing number element without the tabular-nums class?",
-      "criteria": {
-        "true": "An added UI element displays a changing number without tabular-nums.",
-        "false": "The element includes tabular-nums, or the number is static."
-      },
-      "threshold": 0.8,
-      "why": "Proportional numbers shift horizontally when digits change.",
-      "fix": "Add the tabular-nums class to the element.",
-      "source": { "name": "better-typography", "url": "https://...", "section": "Tabular numbers" }
-    }
-  ]
-}
-```
+| Variable        | Default                                  | Purpose                                     |
+| --------------- | ---------------------------------------- | ------------------------------------------- |
+| `JEV_ENDPOINT`  | `https://api.typesafe.ai/v1/systemone`   | Jev endpoint, for example a proxy.          |
+| `JEV_MODEL`     | `jev-latest`                             | Jev model name.                             |
+| `SSL_CERT_FILE` | system CA store                          | CA bundle, if a proxy intercepts TLS.       |
 
-| Field            | Required | Rule                                                                 |
-| ---------------- | -------- | -------------------------------------------------------------------- |
-| `key`            | yes      | `snake_case`, unique across all rule files.                          |
-| `question`       | yes      | One yes/no question, ends with `?`. "Yes" means the guideline is violated. |
-| `criteria.true`  | yes      | What a violation looks like.                                         |
-| `criteria.false` | yes      | What a clean change looks like, including known exceptions.          |
-| `why`            | yes      | Why the guideline matters.                                           |
-| `fix`            | yes      | What to do when the rule fires. An agent reads this.                 |
-| `source.name`    | yes      | The guide or skill the rule comes from.                              |
-| `source.url`     | yes      | Pinned URL (a commit sha, not a branch) or a repo path.              |
-| `source.section` | no       | The heading in the source.                                           |
-| `paths`          | no       | Globs of changed files the rule applies to. Default `["*"]`.         |
-| `threshold`      | no       | Confidence from 0 to 1 at which the rule fires. Default `0.8`.       |
+## Install and update
 
-Unknown fields are errors, so a typo such as `treshold` cannot silently keep the default.
+`ouou-lint` is not on PyPI, so install it from the latest `main` of this repo.
 
-The pydantic model in `src/ouou_lint/guidelines.py` is the authority.
-`schema/rules.schema.json` is generated from it for editors.
-The schema cannot express two checks: unique keys and the `?` at the end of a question.
-`validate` checks both.
+| Tool | Install                                                                | Update to the latest `main`                                                        |
+| ---- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| uv   | `uv tool install git+https://github.com/signalpillar/ouou-lint@main`   | `uv tool install --reinstall git+https://github.com/signalpillar/ouou-lint@main`   |
+| pipx | `pipx install git+https://github.com/signalpillar/ouou-lint@main`      | `pipx upgrade ouou-lint`                                                           |
 
-## Labels file format
+`uv tool upgrade` does not fetch a newer commit of a git branch.
 
-A labels file holds hand-labelled examples for `score`.
+## Learn more
 
-```json
-{
-  "examples": [
-    { "name": "real: timer", "path": "src/components/Timer.tsx", "violates": ["missing_tabular_nums_on_counter"] },
-    { "name": "synthetic: clean timer", "path": "src/components/Timer.tsx", "text": "...", "violates": [] }
-  ]
-}
-```
-
-- `path` is relative to the root of the git repo.
-- Without `text`, `score` reads the real file from git at `--ref` (default `HEAD`).
-- With `text`, the example is synthetic and git is not used.
-- `violates` lists the rule keys the example truly violates. An unknown key is an error.
-
-Keep labels in a `labels/` folder next to the rules, outside the glob you pass to `lint`.
-The schema is in `schema/labels.schema.json`.
-
-## Tuning thresholds
-
-`lint` prints only findings at or above the threshold, so a miss looks the same as a clean file.
-`score` asks every rule at threshold 0 and prints the raw scores.
-This is the output for the example labels:
-
-```text
-rule                            viol(min)  clean(max)  threshold  suggested
-missing_tabular_nums_on_counter 0.52       0.03        0.80       0.28
-paragraph_text_balance          0.96       0.03        0.80       0.49
-```
-
-The example labels hold one synthetic example per side, so these numbers show the output format only.
-They do not calibrate a threshold.
-
-1. Read the flagged or missed lines before you change anything.
-2. If a known exception fires, add it to `criteria.false`.
-3. If a variant is missed, name it in `question` and `criteria.true`.
-4. If both happen, split the rule, because it asks two things.
-5. Fix the wording first and the threshold last.
-6. Run `score` again on every example, because a sharper `false` case can cost recall.
-7. Set the threshold in the gap between the lowest violating score and the highest clean score.
-
-`score` suggests a threshold only when the gap is at least 0.1, because Jev scores move a little between runs.
-If the scores overlap, the wording is not done.
-Do not copy an example's own text into a question: the rule then scores that file high because it was told the answer.
+| Document                                                 | Content                                                         |
+| -------------------------------------------------------- | --------------------------------------------------------------- |
+| [Rule file format](docs/rule-files.md)                   | Write your own rules: all fields, globs and checks.             |
+| [Labels and thresholds](docs/labels-and-thresholds.md)   | Label examples, read the `score` output and tune a rule.        |
+| [How ouou uses it](docs/how-ouou-uses-it.md)             | Where the ouou app runs the linter: before commits and in CI.   |
 
 ## Examples
 
@@ -170,37 +105,6 @@ Do not copy an example's own text into a question: the rule then scores that fil
 Each rule names its source in `source.url`.
 The `paths` globs assume a React and Vite project; change them for your layout.
 `examples/labels/better-typography.json` is a synthetic labels file for `score`.
-
-## How ouou uses it
-
-`ouou-lint` started inside [ouou](https://ouou.app), an offline-first flashcard app with optional cloud sync.
-Coding agents write much of ouou's code and content.
-ouou turns each guideline that needs judgement into a rule, so agents get the same review on every change.
-If a check can be parsed or computed exactly, ouou writes a deterministic check instead.
-
-ouou uses rules in three places:
-
-- **Before each commit.** An agent runs the linter on its own diff and applies the `fix` of each finding.
-- **In CI.** Every pull request that changes a landing-site article is linted against the article rules:
-
-  ```bash
-  git diff "origin/$BASE...HEAD" -- apps/landing-site/src/content \
-    | ouou-lint lint --rules lint-rules/article-guidelines.json
-  ```
-
-- **On focused diffs.** Some rule sets apply only to one part of the app, so ouou runs them on the matching paths.
-  Examples: the review screen layout budget, the deck template guides, and the browser QA workflows.
-
-ouou's rule sets come from two kinds of sources:
-
-- Public agent skills, converted into rules. The files in `examples/rules/` come from these.
-- ouou's own design and writing guides. Those rule files stay in the ouou repo.
-
-The article rules have a labels file of real articles that a person labelled, and `score` checks their thresholds.
-The other rule sets still use the provisional threshold of 0.8.
-
-Today ouou runs its in-repo copy of this code through its own CLI, `bin/ouou qa lint`.
-The switch to this package is planned.
 
 ## Development
 
