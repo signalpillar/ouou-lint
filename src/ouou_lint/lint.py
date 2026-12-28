@@ -24,15 +24,30 @@ READING_GUIDE = ('Unified diff of one file. Lines starting with + were added, - 
 Finding = namedtuple('Finding', 'rule path score')
 
 
+# The new name of a changed file. git quotes a name with special characters,
+# and ends the line with a tab when the name contains a space. /dev/null (a deletion) has no b/ prefix.
+NEW_NAME = re.compile(r'(?m)^\+\+\+ (?:"b/(?P<quoted>.+)"|b/(?P<plain>.+?))\t?$')
+C_ESCAPE = re.compile(rb'\\([0-7]{3}|.)')
+C_ESCAPES = {b'a': b'\a', b'b': b'\b', b't': b'\t', b'n': b'\n', b'v': b'\v', b'f': b'\f', b'r': b'\r'}
+
+
+def unquote(name):
+    """The real name for the inside of a C-style quoted git name; bytes that are not UTF-8 stay as \\xNN."""
+    def byte(match):
+        code = match.group(1)
+        return bytes([int(code, 8)]) if len(code) == 3 else C_ESCAPES.get(code, code)
+    return C_ESCAPE.sub(byte, name.encode()).decode(errors='backslashreplace')
+
+
 def split_diff(text):
     """{path: [hunk text, ...]} for every file with added or changed content; deletions are skipped."""
     files = {}
     for section in re.split(r'(?m)^(?=diff --git )', text):
-        match = re.search(r'(?m)^\+\+\+ b/(.+)$', section)
+        match = NEW_NAME.search(section)
         if not match:
             continue
         hunks = re.split(r'(?m)^(?=@@ )', section)[1:]
-        files[match.group(1)] = hunks
+        files[match['plain'] or unquote(match['quoted'])] = hunks
     return files
 
 

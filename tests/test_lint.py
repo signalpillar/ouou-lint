@@ -4,6 +4,8 @@ A diff must never be judged by rules that do not apply to its files,
 and a half-answered request must fail rather than pass as clean.
 """
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +42,25 @@ def write_rules(*entries, name='rules.json'):
 
 def rules(*entries):
     return guidelines.load_rules([write_rules(*entries)])
+
+
+def git_diff(before, after):
+    """Real `git diff` output between two {name: text} trees, without the user's git config."""
+    env = {**os.environ, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1'}
+    with tempfile.TemporaryDirectory() as repo:
+        def git(*args):
+            return subprocess.run(['git', *args], cwd=repo, env=env, check=True, capture_output=True).stdout.decode()
+        git('init', '-q')
+        for name, text in before.items():
+            (Path(repo) / name).write_text(text)
+        git('add', '-A')
+        tree = git('write-tree').strip()
+        for name in before:
+            (Path(repo) / name).unlink()
+        for name, text in after.items():
+            (Path(repo) / name).write_text(text)
+        git('add', '-A')
+        return git('diff', '--cached', tree)
 
 
 class LoadRules(unittest.TestCase):
@@ -112,6 +133,26 @@ class SplitDiff(unittest.TestCase):
     def test_deleted_files_are_skipped_because_there_is_nothing_to_judge(self):
         self.assertEqual(list(lint.split_diff(DIFF)), ['workflows/a.yaml', 'src/app.tsx'])
 
+    def test_names_git_quotes_or_ends_with_a_tab_are_read_as_the_real_names(self):
+        names = ['my file.yaml', 'café.yaml', 'café menu.yaml', 'say "hi".yaml', 'back\\slash.yaml', 'tab\there.yaml']
+        diff = git_diff({}, {name: 'a: 1\n' for name in names})
+        # Guard: git still writes the three forms this test is about.
+        self.assertIn('+++ b/my file.yaml\t\n', diff)
+        self.assertIn('+++ "b/caf\\303\\251.yaml"\n', diff)
+        self.assertIn('+++ "b/caf\\303\\251 menu.yaml"\t\n', diff)
+        files = lint.split_diff(diff)
+        self.assertEqual(sorted(files), sorted(names))
+        self.assertTrue(all(hunks == ['@@ -0,0 +1 @@\n+a: 1\n'] for hunks in files.values()))
+
+    def test_deleted_files_with_special_names_stay_skipped(self):
+        diff = git_diff({'my file.yaml': 'a: 1\n', 'café.yaml': 'a: 1\n'}, {'kept.yaml': 'b: 2\n'})
+        self.assertEqual(list(lint.split_diff(diff)), ['kept.yaml'])
+
+    def test_a_name_that_is_not_utf8_stays_printable_and_distinct(self):
+        diff = ''.join(f'diff --git "a/{n}" "b/{n}"\n--- "a/{n}"\n+++ "b/{n}"\n@@ -1 +1 @@\n+x\n'
+                       for n in (r'\377.yaml', r'\376.yaml'))
+        self.assertEqual(list(lint.split_diff(diff)), [r'\xff.yaml', r'\xfe.yaml'])
+
     def test_oversized_hunks_are_chunked_under_the_limit(self):
         chunks = lint.chunk(['@@ a\n' + 'x' * 60, '@@ b\n' + 'y' * 60], limit=100)
         self.assertEqual(len(chunks), 2)
@@ -139,6 +180,12 @@ class LintDiff(unittest.TestCase):
         ask, calls = self.ask_with(0.0)
         lint.lint_diff(DIFF, rules(RULE), ask)
         self.assertEqual(calls, [('workflows/a.yaml', ['r1'])])
+
+    def test_findings_show_the_real_name_of_a_file_whose_name_git_quotes(self):
+        names = ['café.yaml', 'my file.yaml']
+        findings = lint.lint_diff(git_diff({}, {name: 'a: 1\n' for name in names}),
+                                  rules({**RULE, 'paths': ['*.yaml']}), self.ask_with(0.9)[0])
+        self.assertEqual(sorted(f.path for f in findings), names)
 
     def test_finding_is_reported_at_the_threshold_and_not_below(self):
         at = self.ask_with(0.8)[0]
